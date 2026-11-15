@@ -1,0 +1,9 @@
+# Entorno virtual de Python
+venv/
+__pycache__/
+
+# Base de datos e imágenes generadas al usar la app
+datos.db
+uploads/*
+!uploads/.gitkeep
+
