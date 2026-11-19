@@ -18,6 +18,7 @@ from flask import Flask, jsonify, request, send_file, send_from_directory
 from werkzeug.utils import secure_filename
 
 from database import get_connection, init_db
+from ia_helper import mejorar_descripcion_reporte
 from pdf_generator import generar_pdf_reporte
 
 # ---------- Configuración ----------
@@ -106,7 +107,15 @@ def crear_reporte():
     # 2) Guardar la imagen con un nombre único para que no se repita
     extension = secure_filename(imagen.filename).rsplit(".", 1)[1].lower()
     nombre_imagen = f"{uuid.uuid4().hex}.{extension}"
-    imagen.save(os.path.join(CARPETA_UPLOADS, nombre_imagen))
+    ruta_imagen_completa = os.path.join(CARPETA_UPLOADS, nombre_imagen)
+    imagen.save(ruta_imagen_completa)
+
+    # 2.5) Enriquecer la descripción con IA antes de guardarla (se reflejará en el PDF y la app)
+    descripcion_enriquecida = mejorar_descripcion_reporte(
+        area=area,
+        descripcion_original=descripcion,
+        ruta_imagen=ruta_imagen_completa,
+    )
 
     # 3) Guardar los datos en SQLite (consulta parametrizada con ?)
     fecha = datetime.now().isoformat(timespec="seconds")
@@ -114,7 +123,7 @@ def crear_reporte():
     cursor = conexion.execute(
         "INSERT INTO reportes (area, descripcion, imagen, estado, fecha_creacion) "
         "VALUES (?, ?, ?, ?, ?)",
-        (area, descripcion, nombre_imagen, "Pendiente", fecha),
+        (area, descripcion_enriquecida, nombre_imagen, "Pendiente", fecha),
     )
     conexion.commit()
     nuevo_id = cursor.lastrowid
@@ -219,4 +228,3 @@ init_db()
 if __name__ == "__main__":
     # host="0.0.0.0" permite que el emulador o un celular en la misma red se conecten
     app.run(host="0.0.0.0", port=5000, debug=True)
-
